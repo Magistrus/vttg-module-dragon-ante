@@ -107,6 +107,25 @@ describe('TableService', () => {
     expect(service.act(host, tableId, game.revision, { type: 'ante', card }).ok).toBe(true);
   });
 
+  it('закрыть идущую партию может создатель или мастер, но не другой игрок', () => {
+    const { service } = createService();
+    const tableId = createTable(service);
+
+    service.act(guest, tableId, 0, { type: 'join' });
+    service.act(host, tableId, 0, { type: 'start' });
+
+    expect(service.closeBy(guest, tableId)).toEqual({
+      ok: false,
+      error: 'Закрыть стол может создатель или мастер.',
+    });
+    expect(service.closeBy(master, tableId)).toEqual({
+      ok: true,
+      data: { changed: [], removed: [tableId] },
+    });
+    expect(service.view(host, tableId).ok).toBe(false);
+    expect(service.list(host)).toEqual([]);
+  });
+
   it('закрывает стол, когда из ожидания уходят все люди', () => {
     const { service } = createService();
     const tableId = createTable(service);

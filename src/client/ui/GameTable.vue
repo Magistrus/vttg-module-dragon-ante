@@ -58,6 +58,22 @@
     isLogOpen.value = (tableElement.value?.offsetWidth ?? 0) >= WIDE_TABLE_WIDTH;
   });
   const shownResult = ref<GambitResultData | null>(null);
+  const isCloseConfirmOpen = ref(false);
+  const isClosing = ref(false);
+
+  const closeQuestion = computed(() => {
+    const phase = game.value?.phase;
+
+    if (phase === 'lobby') {
+      return 'Стол исчезнет из таверны, все сидящие за ним встанут.';
+    }
+
+    if (phase === 'finished') {
+      return 'Партия окончена — стол просто уберётся из таверны.';
+    }
+
+    return 'Партия прервётся без победителя: карты и склады не сохранятся. У всех участников стол пропадёт.';
+  });
 
   const current = computed(() => game.value?.players.find((seat) => seat.id === me.value));
 
@@ -402,6 +418,35 @@
   function handleDismissError(): void {
     error.value = '';
   }
+
+  /** Спрашивает подтверждение закрытия стола. */
+  function handleAskClose(): void {
+    isCloseConfirmOpen.value = true;
+  }
+
+  /** Отменяет закрытие стола. */
+  function handleCancelClose(): void {
+    isCloseConfirmOpen.value = false;
+  }
+
+  /** Закрывает стол для всех и возвращает в таверну. */
+  async function handleConfirmClose(): Promise<void> {
+    if (isClosing.value) {
+      return;
+    }
+
+    isClosing.value = true;
+
+    try {
+      await props.client.close(props.tableId);
+      emit('leave');
+    } catch (closeError) {
+      error.value = closeError instanceof Error ? closeError.message : String(closeError);
+      isCloseConfirmOpen.value = false;
+    } finally {
+      isClosing.value = false;
+    }
+  }
 </script>
 
 <template>
@@ -493,6 +538,15 @@
       >
         История
       </button>
+      <button
+        v-if="canManage && game && !closed"
+        type="button"
+        class="da-btn da-btn--danger da-btn--small"
+        title="Закрыть стол для всех участников"
+        @click.left.exact.prevent="handleAskClose"
+      >
+        Закрыть стол
+      </button>
     </header>
 
     <p
@@ -519,10 +573,10 @@
     </p>
 
     <div
-      v-if="closed && !game"
+      v-if="closed"
       class="da-game__empty"
     >
-      <p>Стол закрыт или недоступен.</p>
+      <p>Стол закрыт: создатель или мастер убрал его из таверны.</p>
       <button
         type="button"
         class="da-btn"
@@ -655,6 +709,47 @@
         :card-ids="[inspectedCard]"
         @close="handleCloseInspect"
       />
+
+      <div
+        v-if="isCloseConfirmOpen"
+        class="da-overlay"
+        @click.self="handleCancelClose"
+      >
+        <section
+          class="da-overlay__panel da-game__confirm"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="da-close-title"
+        >
+          <h2
+            id="da-close-title"
+            class="da-heading da-game__confirm-title"
+          >
+            Закрыть стол {{ props.tableId }}?
+          </h2>
+          <p class="da-muted">
+            {{ closeQuestion }}
+          </p>
+          <footer class="da-game__confirm-actions">
+            <button
+              type="button"
+              class="da-btn da-btn--ghost"
+              :disabled="isClosing"
+              @click.left.exact.prevent="handleCancelClose"
+            >
+              Продолжить игру
+            </button>
+            <button
+              type="button"
+              class="da-btn da-btn--primary"
+              :disabled="isClosing"
+              @click.left.exact.prevent="handleConfirmClose"
+            >
+              {{ isClosing ? 'Закрываем…' : 'Закрыть стол' }}
+            </button>
+          </footer>
+        </section>
+      </div>
     </div>
   </div>
 </template>
@@ -758,6 +853,21 @@
   .da-game__log {
     flex-shrink: 0;
     width: 270px;
+  }
+
+  .da-overlay .da-game__confirm {
+    width: min(420px, 100%);
+  }
+
+  .da-game__confirm-title {
+    font-size: 20px;
+  }
+
+  .da-game__confirm-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-end;
   }
 
   @container da-root (max-width: 899px) {

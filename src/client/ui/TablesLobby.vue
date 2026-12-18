@@ -95,13 +95,28 @@
     });
   }
 
+  /** Стол, закрытие которого ждёт второго нажатия */
+  const confirmingCloseId = ref<string | null>(null);
+
   /**
-   * Закрывает стол.
+   * Закрывает стол: первое нажатие спрашивает подтверждение, второе закрывает.
    *
    * @param table - стол
    */
   function handleClose(table: TableSummary): void {
+    if (confirmingCloseId.value !== table.id) {
+      confirmingCloseId.value = table.id;
+
+      return;
+    }
+
+    confirmingCloseId.value = null;
     void run(() => props.client.close(table.id));
+  }
+
+  /** Отменяет закрытие стола. */
+  function handleCancelClose(): void {
+    confirmingCloseId.value = null;
   }
 
   /**
@@ -240,7 +255,15 @@
             title="Закрыть стол для всех"
             @click.left.exact.prevent="handleClose(table)"
           >
-            Закрыть
+            {{ confirmingCloseId === table.id ? 'Да, закрыть' : 'Закрыть' }}
+          </button>
+          <button
+            v-if="confirmingCloseId === table.id"
+            type="button"
+            class="da-btn da-btn--ghost da-btn--small"
+            @click.left.exact.prevent="handleCancelClose"
+          >
+            Отмена
           </button>
         </div>
       </article>
