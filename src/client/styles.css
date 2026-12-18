@@ -15,12 +15,19 @@
   --da-danger: #d98476;
   --da-success: #8baf7a;
 
+  /*
+   * Ширину окна задаёт хост (и пользователь, растягивая окно), поэтому корень
+   * её заполняет, а раскладка перестраивается по container queries.
+   */
   display: flex;
   flex-direction: column;
-  width: min(1240px, 94vw);
-  height: min(820px, 84vh);
-  min-height: 520px;
+  width: 100%;
+  min-width: 0;
+  height: min(820px, 78vh);
+  min-height: 460px;
   overflow: hidden;
+  container-type: inline-size;
+  container-name: da-root;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-size: 13px;
   color: var(--da-cream);

@@ -195,6 +195,31 @@
     width: 260px;
   }
 
+  @container da-root (max-width: 700px) {
+    .da-hand {
+      flex-direction: column;
+      gap: 6px;
+      padding: 6px 10px 10px;
+    }
+
+    .da-hand__cards :deep(.da-card) {
+      width: 92px;
+      height: 150px;
+    }
+
+    .da-hand__cards :deep(.da-card__text) {
+      display: none;
+    }
+
+    .da-hand__reader {
+      width: 100%;
+    }
+
+    .da-hand__reader-text {
+      max-height: 52px;
+    }
+  }
+
   .da-hand__reader-title {
     font-size: 16px;
   }

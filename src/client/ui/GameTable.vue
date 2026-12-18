@@ -8,7 +8,7 @@
   import type { TableAction } from '../../shared/protocol';
   import type { DragonAnteClient } from '../rpcClient';
 
-  import { computed, ref, watch } from 'vue';
+  import { computed, onMounted, ref, watch } from 'vue';
 
   import { cardById } from '../../engine/cards';
   import { victoryRuleDescription, victoryRuleName } from '../../engine/table-rules';
@@ -27,6 +27,9 @@
 
   /** Ключ «итоги гамбита просмотрены» в localStorage */
   const GAMBIT_SEEN_KEY_PREFIX = 'dragon-ante:gambit-seen:';
+
+  /** С какой ширины окна история открыта сбоку сразу, px (совпадает с CSS) */
+  const WIDE_TABLE_WIDTH = 900;
 
   const props = defineProps<{
     /** Клиент серверной части */
@@ -48,7 +51,12 @@
   const inspectedCard = ref<string | null>(null);
   const isRevealedOpen = ref(false);
   const isDeckInfoOpen = ref(false);
-  const isLogOpen = ref(true);
+  const tableElement = ref<HTMLElement | null>(null);
+  const isLogOpen = ref(false);
+
+  onMounted(() => {
+    isLogOpen.value = (tableElement.value?.offsetWidth ?? 0) >= WIDE_TABLE_WIDTH;
+  });
   const shownResult = ref<GambitResultData | null>(null);
 
   const current = computed(() => game.value?.players.find((seat) => seat.id === me.value));
@@ -397,7 +405,10 @@
 </script>
 
 <template>
-  <div class="da-game">
+  <div
+    ref="tableElement"
+    class="da-game"
+  >
     <header class="da-game__bar">
       <button
         type="button"
@@ -747,6 +758,22 @@
   .da-game__log {
     flex-shrink: 0;
     width: 270px;
+  }
+
+  @container da-root (max-width: 899px) {
+    .da-game__log {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 15;
+      width: min(300px, 90%);
+      box-shadow: -12px 0 30px #000a;
+    }
+
+    .da-game__board {
+      padding: 8px;
+    }
   }
 
   @keyframes da-pulse {

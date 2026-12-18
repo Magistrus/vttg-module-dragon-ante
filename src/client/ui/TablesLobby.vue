@@ -257,11 +257,27 @@
     padding: 22px 26px;
   }
 
+  @container da-root (max-width: 560px) {
+    .da-lobby {
+      padding: 14px;
+    }
+
+    .da-lobby__title {
+      font-size: 24px;
+    }
+  }
+
   .da-lobby__hero {
     display: flex;
-    gap: 20px;
+    flex-wrap: wrap;
+    gap: 14px 20px;
     align-items: flex-end;
     justify-content: space-between;
+  }
+
+  .da-lobby__hero > div {
+    flex: 1 1 320px;
+    min-width: 0;
   }
 
   .da-lobby__title {
@@ -282,7 +298,8 @@
 
   .da-table-card {
     display: flex;
-    gap: 16px;
+    flex-wrap: wrap;
+    gap: 10px 16px;
     align-items: center;
     justify-content: space-between;
     padding: 12px 14px;

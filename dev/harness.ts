@@ -259,7 +259,8 @@ const HarnessRoot = defineComponent({
           ...toolbarButtons.value.map((button) => h(button)),
         ]),
         ...modals.value.map((modal) =>
-          h('section', { key: modal.id, style: 'border:1px solid #333;border-radius:10px;background:#111827;width:max-content;' }, [
+          // Как окно хоста: начальная ширина 28rem, размер меняет пользователь
+          h('section', { key: modal.id, style: 'border:1px solid #333;border-radius:10px;background:#111827;width:28rem;max-width:calc(100vw - 24px);resize:both;overflow:auto;padding:0 16px 16px;' }, [
             h('header', { style: 'display:flex;justify-content:space-between;padding:6px 12px;' }, [
               h('b', modal.title),
               h('button', { type: 'button', onClick: () => closeModal(modal.id) }, '✕'),

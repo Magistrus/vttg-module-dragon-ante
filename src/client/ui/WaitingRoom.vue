@@ -187,7 +187,8 @@
 
   .da-waiting__seats {
     display: grid;
-    grid-template-columns: repeat(3, 150px);
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    width: min(480px, 100%);
     gap: 10px;
     margin-top: 8px;
   }
