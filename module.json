@@ -1,0 +1,24 @@
+{
+  "id": "dragon-ante",
+  "name": "Ставка трёх драконов",
+  "version": "0.1.0",
+  "description": "Карточная игра «Ставка трёх драконов» прямо в мире: столы для участников и ботов, ставки, гамбиты, способности карт и подсчёт банка — автоматически.",
+  "icon": "tabler:cards",
+  "author": "Magistrus",
+  "manifest": "https://raw.githubusercontent.com/Magistrus/vttg-module-dragon-ante/main/module.json",
+  "download": "https://github.com/Magistrus/vttg-module-dragon-ante/releases/latest/download/dragon-ante.zip",
+  "language": "ru",
+  "compatibility": {
+    "minimum": "1.0.49"
+  },
+  "permissions": [
+    "modals",
+    "notifications",
+    "socket"
+  ],
+  "apiVersion": 2,
+  "client": {
+    "entry": "client.js",
+    "styles": ["styles.css"]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "name": "vttg-module-dragon-ante",
+  "version": "0.1.0",
+  "description": "Карточная игра «Ставка трёх драконов» для Virtual TTG: столы, ставки, гамбиты и боты прямо в мире",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "vite build && vite build --config vite.server.config.ts",
+    "build:client": "vite build",
+    "build:server": "vite build --config vite.server.config.ts",
+    "type-check": "vue-tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "install:world": "node scripts/installToWorld.mjs",
+    "dev": "vite --config vite.dev.config.ts"
+  },
+  "devDependencies": {
+    "@types/node": "25.3.5",
+    "@vitejs/plugin-vue": "6.0.4",
+    "typescript": "5.9.3",
+    "vite": "7.3.1",
+    "vitest": "4.1.10",
+    "vue": "3.5.29",
+    "vue-tsc": "3.3.5"
+  },
+  "dependencies": {
+    "zod": "^3.25.76"
+  }
+}
