@@ -217,6 +217,11 @@
               class="da-badge"
             >{{ table.turnSeconds }} с на ход</span>
             <span
+              v-if="table.walletStakes"
+              class="da-badge"
+              title="Взнос снимается с листа персонажа, выигрыш возвращается на лист"
+            >На золото листов</span>
+            <span
               v-if="table.seated"
               class="da-badge da-badge--gold"
             >Вы за столом</span>

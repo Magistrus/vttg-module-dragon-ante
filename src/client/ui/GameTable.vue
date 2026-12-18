@@ -43,7 +43,7 @@
     leave: [];
   }>();
 
-  const { game, me, canManage, closed, busy, error, remainingSeconds, act } = useDragonTable(
+  const { game, me, canManage, wallet, closed, busy, error, remainingSeconds, act } = useDragonTable(
     props.client,
     props.tableId,
   );
@@ -72,8 +72,14 @@
       return 'Партия окончена — стол просто уберётся из таверны.';
     }
 
+    if (wallet.value?.collected && !wallet.value.settled) {
+      return 'Партия прервётся без победителя. Текущие склады вернутся на листы персонажей, банк разделится поровну между оставшимися в игре. У всех участников стол пропадёт.';
+    }
+
     return 'Партия прервётся без победителя: карты и склады не сохранятся. У всех участников стол пропадёт.';
   });
+
+  const myPayout = computed(() => wallet.value?.payouts.find((payout) => payout.userId === me.value));
 
   const current = computed(() => game.value?.players.find((seat) => seat.id === me.value));
 
@@ -484,6 +490,11 @@
         class="da-badge"
         :title="victoryRuleDescription(game.victoryRule)"
       >♛ {{ victoryRuleName(game.victoryRule) }}</span>
+      <span
+        v-if="wallet"
+        class="da-badge"
+        :title="`Взнос ${wallet.buyIn} зм. с листа, итоговый склад вернётся на лист`"
+      >◉ На золото листов{{ wallet.seats[me] ? ` · ${wallet.seats[me]?.actorName}` : '' }}</span>
 
       <span class="da-game__spacer" />
 
@@ -604,6 +615,7 @@
           :me="me"
           :can-manage="canManage"
           :busy="busy"
+          :wallet="wallet"
           @act="handleAct"
         />
         <DeckPreparation
@@ -629,7 +641,24 @@
             >
               Партия завершена.
               <b v-if="game.winner">Победа — {{ displayName(game.winner) }}.</b>
+              <template v-if="myPayout">
+                <br>
+                {{ myPayout.delivered
+                  ? `На лист «${myPayout.actorName}» зачислено ${myPayout.amount} зм.`
+                  : `Не удалось зачислить ${myPayout.amount} зм. на лист «${myPayout.actorName}» — попросите мастера выдать золото вручную.` }}
+              </template>
             </p>
+            <ul
+              v-if="wallet?.settled && wallet.payouts.length"
+              class="da-game__payouts"
+            >
+              <li
+                v-for="payout in wallet.payouts"
+                :key="payout.userId"
+              >
+                «{{ payout.actorName }}»: +{{ payout.amount }} зм.{{ payout.delivered ? '' : ' (не зачислено)' }}
+              </li>
+            </ul>
             <p
               v-if="game.pending && !isMyChoice"
               class="da-game__notice"
@@ -853,6 +882,18 @@
   .da-game__log {
     flex-shrink: 0;
     width: 270px;
+  }
+
+  .da-game__payouts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    justify-content: center;
+    padding: 0;
+    margin: -4px 0 10px;
+    font-size: 12px;
+    color: #c9c3ad;
+    list-style: none;
   }
 
   .da-overlay .da-game__confirm {

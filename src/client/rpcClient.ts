@@ -53,6 +53,7 @@ const summarySchema = z.object({
   gambit: z.number(),
   winner: z.string().nullable(),
   turnSeconds: z.number(),
+  walletStakes: z.boolean(),
   seated: z.boolean(),
   canClose: z.boolean(),
   updatedAt: z.number(),

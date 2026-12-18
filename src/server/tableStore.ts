@@ -30,6 +30,18 @@ const STORED_LOG_LIMIT = 400;
 /** Версия формата файла */
 const FILE_VERSION = 1;
 
+/** Ставки стола из кошельков листов персонажей */
+export interface TableWallet {
+  /** Привязанные листы: ID участника → лист */
+  seats: Record<string, { actorId: string; actorName: string }>;
+  /** Взнос с каждого листа, снятый при старте; `null` — ещё не снимали */
+  buyIn: number | null;
+  /** Склады возвращены на листы */
+  settled: boolean;
+  /** Что зачислено на листы после партии */
+  payouts: { userId: string; actorName: string; amount: number; delivered: boolean }[];
+}
+
 /** Сохранённый стол */
 export interface StoredTable {
   /** Состояние партии движка */
@@ -38,7 +50,24 @@ export interface StoredTable {
   createdAt: number;
   /** Когда стол последний раз менялся, мс */
   updatedAt: number;
+  /** Ставки из кошельков листов; нет — обычный стол */
+  wallet?: TableWallet;
 }
+
+/** Ставки стола в файле */
+const walletSchema = z.object({
+  seats: z.record(z.string(), z.object({ actorId: z.string(), actorName: z.string() })),
+  buyIn: z.number().nullable(),
+  settled: z.boolean(),
+  payouts: z.array(
+    z.object({
+      userId: z.string(),
+      actorName: z.string(),
+      amount: z.number(),
+      delivered: z.boolean(),
+    }),
+  ),
+}) satisfies z.ZodType<TableWallet>;
 
 /**
  * Схема файла. Партия — внутреннее состояние движка, которое пишет только
@@ -53,6 +82,7 @@ const storedFileSchema = z.object({
       game: z
         .object({ code: z.string().min(1), players: z.array(z.unknown()) })
         .passthrough(),
+      wallet: walletSchema.optional(),
     }),
   ),
 });
@@ -76,7 +106,7 @@ export interface TableRepository {
   /** Занят ли код стола */
   has: (tableId: string) => boolean;
   /** Добавляет новый стол */
-  add: (game: Game) => void;
+  add: (game: Game, wallet?: TableWallet) => void;
   /** Отмечает стол изменённым и поднимает ревизию */
   touch: (tableId: string) => void;
   /** Удаляет стол */
@@ -118,6 +148,7 @@ export class TableStore implements TableRepository {
             game: entry.game,
             createdAt: entry.createdAt,
             updatedAt: entry.updatedAt,
+            wallet: entry.wallet,
           });
         }
       }
@@ -160,10 +191,10 @@ export class TableStore implements TableRepository {
    *
    * @param game - партия движка
    */
-  add(game: Game): void {
+  add(game: Game, wallet?: TableWallet): void {
     const now = Date.now();
 
-    this.tables.set(game.code, { game, createdAt: now, updatedAt: now });
+    this.tables.set(game.code, { game, createdAt: now, updatedAt: now, wallet });
     this.scheduleSave();
   }
 

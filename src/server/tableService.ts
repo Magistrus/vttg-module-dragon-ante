@@ -18,6 +18,7 @@ import type {
   TableViewPayload,
 } from '../shared/protocol';
 import type { StoredTable, TableRepository } from './tableStore';
+import type { WalletGateway } from './wallet';
 
 import { addBot, removeBot, runBots } from '../engine/bots';
 import { parseDeckOptions } from '../engine/deck-options';
@@ -40,6 +41,16 @@ import {
   type Player,
 } from '../engine/engine';
 import { expireTurns, syncClock } from '../engine/turn-clock';
+import {
+  autoLinkCharacter,
+  collectBuyIns,
+  createTableWallet,
+  linkCharacter,
+  refundBuyIns,
+  settleWallet,
+  unlinkCharacter,
+  walletViewOf,
+} from './tableWallet';
 
 /** Больше игроков за стол не садится (ограничение правил) */
 const MAX_PLAYERS = 6;
@@ -308,6 +319,9 @@ function applyAction(
 
       return 'changed';
 
+    case 'linkCharacter':
+      throw new Error('Лист персонажа выбирают за столом на золото листов.');
+
     case 'chat': {
       const message = action.message.trim();
 
@@ -344,6 +358,7 @@ function summarize(table: StoredTable, actor: Actor): TableSummary {
     gambit: game.gambit,
     winner: game.winner,
     turnSeconds: game.turnSeconds ?? 0,
+    walletStakes: Boolean(table.wallet),
     seated: Boolean(seatOf(game, actor.userId)),
     canClose: canManage(game, actor),
     updatedAt: table.updatedAt,
@@ -436,8 +451,12 @@ export class TableService {
 
   /**
    * @param store - хранилище столов
+   * @param wallet - кошельки листов персонажей; `null` — ставок из листов нет
    */
-  constructor(private readonly store: TableRepository) {}
+  constructor(
+    private readonly store: TableRepository,
+    private readonly wallet: WalletGateway | null = null,
+  ) {}
 
   /** Убирает давно законченные столы. */
   pruneFinished(now = Date.now()): void {
@@ -475,6 +494,13 @@ export class TableService {
    * @returns код стола
    */
   create(actor: Actor, settings: TableSettings): RpcResult<{ tableId: string }> {
+    if (settings.walletStakes && !this.wallet?.isAvailable()) {
+      return {
+        ok: false,
+        error: 'Ставки из кошельков листов недоступны: игровая система мира не даёт листам золотых монет.',
+      };
+    }
+
     try {
       const game = createGame(
         createTableCode(this.store),
@@ -492,9 +518,19 @@ export class TableService {
       game.victoryRule = settings.victoryRule;
       game.turnSeconds = settings.turnSeconds;
       game.skillsEnabled = settings.skillsEnabled;
-      game.log = [actor.name + ' открывает стол. Пригласите друзей или добавьте ботов.'];
+      game.log = [
+        settings.walletStakes
+          ? actor.name + ' открывает стол на золото из кошельков листов персонажей.'
+          : actor.name + ' открывает стол. Пригласите друзей или добавьте ботов.',
+      ];
 
-      this.store.add(game);
+      this.store.add(game, settings.walletStakes ? createTableWallet() : undefined);
+
+      const created = this.store.get(game.code);
+
+      if (created) {
+        autoLinkCharacter(created, actor, this.wallet);
+      }
 
       return { ok: true, data: { tableId: game.code } };
     } catch (error) {
@@ -524,6 +560,7 @@ export class TableService {
         me: actor.userId,
         canManage: canManage(table.game, actor),
         serverNow: Date.now(),
+        wallet: walletViewOf(table, actor, this.wallet),
       },
     };
   }
@@ -556,7 +593,40 @@ export class TableService {
     }
 
     try {
-      const outcome = applyAction(game, actor, action);
+      if (action.type === 'linkCharacter') {
+        linkCharacter(table, actor, action.actorId, this.wallet);
+        this.store.touch(tableId);
+
+        return { ok: true, data: { changed: [tableId], removed: [] } };
+      }
+
+      if (table.wallet && action.type === 'addBot') {
+        throw new Error('За стол на золото листов боты не садятся: их склад взялся бы из ниоткуда.');
+      }
+
+      if (table.wallet && action.type === 'start') {
+        if (!canManage(game, actor)) {
+          throw new Error('Партию начинает создатель стола или мастер.');
+        }
+
+        if (game.phase !== 'lobby' || game.players.length < 2) {
+          throw new Error('Для старта нужны 2–6 игроков.');
+        }
+
+        collectBuyIns(table, this.wallet);
+      }
+
+      let outcome: 'changed' | 'removed';
+
+      try {
+        outcome = applyAction(game, actor, action);
+      } catch (error) {
+        if (action.type === 'start') {
+          refundBuyIns(table, this.wallet);
+        }
+
+        throw error;
+      }
 
       if (outcome === 'removed') {
         this.close(tableId);
@@ -564,6 +634,15 @@ export class TableService {
         return { ok: true, data: { changed: [], removed: [tableId] } };
       }
 
+      if (action.type === 'join') {
+        autoLinkCharacter(table, actor, this.wallet);
+      }
+
+      if (action.type === 'leave') {
+        unlinkCharacter(table, actor.userId);
+      }
+
+      this.settleIfFinished(table);
       syncTableClock(game);
       this.store.touch(tableId);
 
@@ -590,6 +669,7 @@ export class TableService {
       return { ok: false, error: 'Закрыть стол может создатель или мастер.' };
     }
 
+    settleWallet(table, this.wallet, 'closed');
     this.close(tableId);
 
     return { ok: true, data: { changed: [], removed: [tableId] } };
@@ -620,6 +700,7 @@ export class TableService {
         isChanged = runBots(game, now) || isChanged;
 
         if (isChanged) {
+          this.settleIfFinished(table);
           syncTableClock(game);
           this.store.touch(game.code);
           changed.push(game.code);
@@ -665,6 +746,17 @@ export class TableService {
     this.notified.set(tableId, current);
 
     return reminders;
+  }
+
+  /**
+   * Возвращает склады на листы, когда партия на золото листов окончена.
+   *
+   * @param table - стол
+   */
+  private settleIfFinished(table: StoredTable): void {
+    if (table.game.phase === 'finished') {
+      settleWallet(table, this.wallet, 'finished');
+    }
   }
 
   private close(tableId: string): void {

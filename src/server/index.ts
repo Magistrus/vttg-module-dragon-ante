@@ -13,6 +13,7 @@ import type { HostModuleApi } from './hostTypes';
 import { MODULE_ID } from '../shared/protocol';
 import { connectTableRpc } from './tableRpc';
 import { TableStore } from './tableStore';
+import { createHostWallet, walletSourceFromHost } from './wallet';
 
 /** Как часто сервер двигает ботов и таймеры, мс */
 const TICK_INTERVAL_MS = 400;
@@ -42,6 +43,7 @@ export default class DragonAnteModule {
       rpc: api.rpc,
       repository: store,
       resolveName: (userId) => api.state.findUser(userId)?.username,
+      wallet: createHostWallet(walletSourceFromHost(api)),
     });
 
     connection.service.pruneFinished();

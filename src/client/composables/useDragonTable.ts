@@ -10,7 +10,7 @@
  */
 
 import type { Ref } from 'vue';
-import type { TableAction, VisibleGame } from '../../shared/protocol';
+import type { TableAction, VisibleGame, WalletView } from '../../shared/protocol';
 import type { DragonAnteClient } from '../rpcClient';
 
 import { computed, onScopeDispose, ref, shallowRef } from 'vue';
@@ -26,6 +26,8 @@ export interface DragonTableState {
   me: Ref<string>;
   /** Участник управляет столом (создатель или мастер) */
   canManage: Ref<boolean>;
+  /** Ставки из кошельков листов; `null` — обычный стол */
+  wallet: Ref<WalletView | null>;
   /** Стол закрыт */
   closed: Ref<boolean>;
   /** Идёт действие */
@@ -51,6 +53,7 @@ export function useDragonTable(client: DragonAnteClient, tableId: string): Drago
   const game = shallowRef<VisibleGame | null>(null);
   const me = ref('');
   const canManage = ref(false);
+  const wallet = shallowRef<WalletView | null>(null);
   const closed = ref(false);
   const busy = ref(false);
   const error = ref('');
@@ -76,6 +79,7 @@ export function useDragonTable(client: DragonAnteClient, tableId: string): Drago
 
       me.value = payload.me;
       canManage.value = payload.canManage;
+      wallet.value = payload.wallet ?? null;
       serverOffset.value = payload.serverNow - Date.now();
     } catch (refreshError) {
       if (current === requestNumber) {
@@ -145,5 +149,5 @@ export function useDragonTable(client: DragonAnteClient, tableId: string): Drago
 
   void refresh();
 
-  return { game, me, canManage, closed, busy, error, remainingSeconds, act, refresh };
+  return { game, me, canManage, wallet, closed, busy, error, remainingSeconds, act, refresh };
 }

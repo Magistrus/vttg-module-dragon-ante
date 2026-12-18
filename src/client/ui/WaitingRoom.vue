@@ -3,7 +3,7 @@
    * Ожидание игроков: места за столом, боты, настройки партии и старт.
    */
 
-  import type { TableAction, VisibleGame } from '../../shared/protocol';
+  import type { TableAction, VisibleGame, WalletView } from '../../shared/protocol';
 
   import { computed } from 'vue';
 
@@ -23,7 +23,34 @@
     canManage: boolean;
     /** Идёт действие */
     busy: boolean;
+    /** Ставки из кошельков листов; `null` — обычный стол */
+    wallet: WalletView | null;
   }>();
+
+  const mySeatCharacter = computed(() => props.wallet?.seats[props.me]);
+
+  const unlinkedNames = computed(() =>
+    props.wallet
+      ? props.game.players
+        .filter((seat) => !seat.isBot && !props.wallet?.seats[seat.id])
+        .map((seat) => displayName(seat.name))
+      : [],
+  );
+
+  const canStart = computed(
+    () => props.game.players.length >= 2 && unlinkedNames.value.length === 0,
+  );
+
+  /**
+   * Выбирает лист персонажа для ставки.
+   *
+   * @param event - выбор в списке
+   */
+  function handleCharacterChange(event: Event): void {
+    if (event.target instanceof HTMLSelectElement && event.target.value) {
+      emit('act', { type: 'linkCharacter', actorId: event.target.value });
+    }
+  }
 
   const emit = defineEmits<{
     /** Действие за столом */
@@ -95,6 +122,13 @@
           <small class="da-muted">
             {{ seat.isBot ? 'Бот' : seat.id === props.game.host ? 'Ведёт стол' : 'Игрок' }}{{ seat.id === props.me ? ' · вы' : '' }}
           </small>
+          <small
+            v-if="props.wallet"
+            class="da-waiting__character"
+            :class="{ 'da-waiting__character--missing': !props.wallet.seats[seat.id] }"
+          >
+            {{ props.wallet.seats[seat.id] ? `Лист: ${props.wallet.seats[seat.id]?.actorName}` : 'Лист не выбран' }}
+          </small>
           <button
             v-if="seat.isBot && props.canManage"
             type="button"
@@ -112,6 +146,44 @@
       </div>
     </div>
 
+    <section
+      v-if="props.wallet"
+      class="da-waiting__wallet da-panel"
+    >
+      <b>На золото листов: взнос {{ props.wallet.buyIn }} зм. с каждого листа</b>
+      <p class="da-muted">
+        Взнос снимается золотыми монетами при старте (размена нет). В конце партии итоговый склад каждого возвращается на его лист.
+      </p>
+      <label
+        v-if="isSeated"
+        class="da-field"
+      >
+        Ваш лист персонажа
+        <select
+          :value="mySeatCharacter?.actorId ?? ''"
+          :disabled="props.busy"
+          @change="handleCharacterChange"
+        >
+          <option
+            value=""
+            disabled
+          >Выберите лист</option>
+          <option
+            v-for="character in props.wallet.myCharacters"
+            :key="character.actorId"
+            :value="character.actorId"
+          >{{ character.name }} · {{ character.gold }} зм.</option>
+        </select>
+        <small v-if="!props.wallet.myCharacters.length">У вас нет листов персонажей — попросите мастера назначить вам персонажа.</small>
+      </label>
+      <p
+        v-if="unlinkedNames.length"
+        class="da-waiting__warn"
+      >
+        Ждём выбора листа: {{ unlinkedNames.join(', ') }}.
+      </p>
+    </section>
+
     <div class="da-waiting__actions">
       <button
         v-if="!isSeated && !isFull"
@@ -123,7 +195,7 @@
         Сесть за стол
       </button>
       <button
-        v-if="props.canManage"
+        v-if="props.canManage && !props.wallet"
         type="button"
         class="da-btn"
         :disabled="props.busy || isFull"
@@ -144,7 +216,7 @@
         v-if="props.canManage"
         type="button"
         class="da-btn da-btn--primary"
-        :disabled="props.busy || props.game.players.length < 2"
+        :disabled="props.busy || !canStart"
         @click.left.exact.prevent="handleStart"
       >
         Начать партию
@@ -225,6 +297,29 @@
     color: var(--da-muted);
     background: transparent;
     border: 1px dashed #52604d;
+  }
+
+  .da-waiting__character {
+    font-size: 10px;
+    color: #c9b37f;
+  }
+
+  .da-waiting__character--missing {
+    color: var(--da-danger);
+  }
+
+  .da-waiting__wallet {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: min(480px, 100%);
+    padding: 12px 14px;
+    text-align: left;
+  }
+
+  .da-waiting__warn {
+    font-size: 12px;
+    color: var(--da-danger);
   }
 
   .da-waiting__actions {

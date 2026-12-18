@@ -5,7 +5,7 @@
  */
 
 import type { Game } from '../src/engine/engine';
-import type { StoredTable, TableRepository } from '../src/server/tableStore';
+import type { StoredTable, TableRepository, TableWallet } from '../src/server/tableStore';
 
 /** Столы стенда: живут, пока открыта страница */
 export class MemoryRepository implements TableRepository {
@@ -39,10 +39,10 @@ export class MemoryRepository implements TableRepository {
    *
    * @param game - партия
    */
-  add(game: Game): void {
+  add(game: Game, wallet?: TableWallet): void {
     const now = Date.now();
 
-    this.tables.set(game.code, { game, createdAt: now, updatedAt: now });
+    this.tables.set(game.code, { game, createdAt: now, updatedAt: now, wallet });
   }
 
   /**

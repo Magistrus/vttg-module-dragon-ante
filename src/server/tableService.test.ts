@@ -21,6 +21,7 @@ const settings: TableSettings = {
   victoryRule: 'largest-stock',
   turnSeconds: 0,
   skillsEnabled: false,
+  walletStakes: false,
 };
 
 const folders: string[] = [];

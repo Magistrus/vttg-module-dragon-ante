@@ -12,6 +12,7 @@ import type { TableAction } from '../shared/protocol';
 import type { HostModuleApi, HostRpcContext } from './hostTypes';
 import type { Actor, ChangeReport } from './tableService';
 import type { TableRepository } from './tableStore';
+import type { WalletGateway } from './wallet';
 
 import { z } from 'zod';
 
@@ -44,6 +45,7 @@ const actionSchema = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('next') }),
   z.object({ type: z.literal('chat'), message: z.string().max(240) }),
+  z.object({ type: z.literal('linkCharacter'), actorId: tokenSchema }),
 ]) satisfies z.ZodType<TableAction>;
 
 /** Настройки нового стола */
@@ -57,6 +59,7 @@ const settingsSchema = z.object({
     .int()
     .refine((value) => TURN_TIMERS.some((seconds) => seconds === value)),
   skillsEnabled: z.boolean(),
+  walletStakes: z.boolean().default(false),
 });
 
 /** Вход методов с кодом стола */
@@ -77,6 +80,8 @@ export interface TableRpcOptions {
   repository: TableRepository;
   /** Имя участника мира по id */
   resolveName: (userId: string) => string | undefined;
+  /** Кошельки листов персонажей; нет — ставок из листов нет */
+  wallet?: WalletGateway | null;
 }
 
 /** Подключённые столы */
@@ -94,8 +99,8 @@ export interface TableRpcConnection {
  * @returns подключённые столы
  */
 export function connectTableRpc(options: TableRpcOptions): TableRpcConnection {
-  const { rpc, repository, resolveName } = options;
-  const service = new TableService(repository);
+  const { rpc, repository, resolveName, wallet = null } = options;
+  const service = new TableService(repository, wallet);
 
   /**
    * Участник мира, вызвавший метод.

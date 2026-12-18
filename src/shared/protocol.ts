@@ -51,6 +51,34 @@ export interface TableSettings {
   turnSeconds: number;
   /** Спецспособности игроков */
   skillsEnabled: boolean;
+  /** Взнос на склад снимается с листа персонажа, итоговый склад возвращается на лист */
+  walletStakes: boolean;
+}
+
+/** Лист персонажа, которым участник может ставить */
+export interface WalletCharacter {
+  /** ID актёра */
+  actorId: string;
+  /** Имя персонажа */
+  name: string;
+  /** Золотых монет в кошельке листа */
+  gold: number;
+}
+
+/** Ставки из кошельков листов глазами участника */
+export interface WalletView {
+  /** Взнос с листа: 10 зм. за каждого за столом (до старта — по текущему составу) */
+  buyIn: number;
+  /** Взносы сняты с листов (партия началась) */
+  collected: boolean;
+  /** Склады возвращены на листы */
+  settled: boolean;
+  /** Привязанные листы: ID участника → лист */
+  seats: Record<string, { actorId: string; actorName: string }>;
+  /** Листы, которыми может ставить вызвавший (только до старта) */
+  myCharacters: WalletCharacter[];
+  /** Что зачислено на листы после партии */
+  payouts: { userId: string; actorName: string; amount: number; delivered: boolean }[];
 }
 
 /** Действие участника за столом */
@@ -67,7 +95,8 @@ export type TableAction =
   | { type: 'play'; card: string }
   | { type: 'choose'; choiceId: string; values: string[] }
   | { type: 'next' }
-  | { type: 'chat'; message: string };
+  | { type: 'chat'; message: string }
+  | { type: 'linkCharacter'; actorId: string };
 
 /** Стол в списке столов мира */
 export interface TableSummary {
@@ -87,6 +116,8 @@ export interface TableSummary {
   winner: string | null;
   /** Секунд на ход; 0 — без таймера */
   turnSeconds: number;
+  /** Ставка из кошельков листов персонажей */
+  walletStakes: boolean;
   /** Вызвавший сидит за этим столом */
   seated: boolean;
   /** Вызвавший может закрыть стол (создатель или мастер) */
@@ -111,6 +142,8 @@ export interface TableViewPayload {
   canManage: boolean;
   /** Время сервера, мс — для таймера хода */
   serverNow: number;
+  /** Ставки из кошельков листов; `null` — обычный стол */
+  wallet: WalletView | null;
 }
 
 /** Ответ сервера: успех с данными или отказ с понятным текстом */

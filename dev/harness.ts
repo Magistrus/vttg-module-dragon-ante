@@ -14,6 +14,8 @@ import type { HostEventTarget, HostRpcContext } from '../src/server/hostTypes';
 import { createApp, defineComponent, h, markRaw, ref, shallowRef } from 'vue';
 
 import { connectTableRpc } from '../src/server/tableRpc';
+import { createHostWallet } from '../src/server/wallet';
+import { fakeActors, fakeWalletHost } from './fakeWorldActors';
 import { MemoryRepository } from './memoryRepository';
 
 /** Участник стенда */
@@ -135,6 +137,7 @@ const connection = connectTableRpc({
     },
   },
   repository: new MemoryRepository(),
+  wallet: createHostWallet(fakeWalletHost),
   resolveName: (userId) => users.find((user) => user.id === userId)?.name,
 });
 
@@ -255,6 +258,7 @@ const HarnessRoot = defineComponent({
               `${user.name}${user.isGM ? ' (мастер)' : ''}`,
             ),
           ),
+          h('span', { 'data-sheets': '', style: 'margin-left:16px;opacity:.8;font-size:12px' }, 'Листы: ' + [...fakeActors.values()].map((actor) => `${actor.name} ${actor.system.currency.gp ?? 0} зм.`).join(', ')),
           h('span', { style: 'margin-left:16px;opacity:.7' }, 'Тулбар:'),
           ...toolbarButtons.value.map((button) => h(button)),
         ]),

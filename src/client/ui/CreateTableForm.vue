@@ -37,6 +37,7 @@
     victoryRule: 'last-standing',
     turnSeconds: DEFAULT_TURN_SECONDS,
     skillsEnabled: false,
+    walletStakes: false,
   });
 
   const deckMethodDescription = computed(
@@ -217,6 +218,17 @@
       <span>
         Спецспособности игроков
         <small>Перед первой ставкой каждый выбирает одну из восьми способностей на всю партию.</small>
+      </span>
+    </label>
+
+    <label class="da-check">
+      <input
+        v-model="settings.walletStakes"
+        type="checkbox"
+      >
+      <span>
+        Ставка из кошелька персонажа
+        <small>Каждый выбирает свой лист. При старте с листа снимается взнос на склад (10 зм. за каждого за столом), в конце партии итоговый склад возвращается на лист: выигрыш попадает к победителю. Ботов за таким столом нет.</small>
       </span>
     </label>
 
